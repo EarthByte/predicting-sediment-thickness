@@ -80,13 +80,32 @@ anchor_plate_id = 0
 
 # Passive margin files (that distances are calculated relative to).
 #
-# Note: These can be passive margins generated from *contoured* continents (see https://github.com/EarthByte/continent-contouring).
-#       Ensure that the same rotation (and topological) model is used for contouring (as is used in this workflow).
-#       And ensure that the time range used in the *continent contouring* workflow matches, or exceeds, 'max_topological_reconstruction_time'.
+# There are two kinds of input (see "Which passive margins to use" in the README):
+#
+# 1. The fixed COB line segments included in this repository. They hold the passive margins of the present-day
+#    ocean basins, so they are complete only for the time since Pangea broke up.
+#    Use them only if no ocean point is reconstructed to a time older than about 200 Ma
+#    (ie, if both 'max_time' and 'max_topological_reconstruction_time' are 200 or less).
+#
+# 2. Passive margins generated from *contoured* continents, which are found again at every time step and so
+#    include the margins that no longer exist. Use these for any run that reaches times older than 200 Ma.
+#    They can be generated with https://github.com/EarthByte/simple_paleobathymetry (which runs this workflow
+#    and has continent contouring as a switch) or with https://github.com/EarthByte/continent-contouring.
+#    Ensure that the same rotation (and topological) model is used for contouring (as is used in this workflow).
+#    And ensure that the time range used in the *continent contouring* workflow matches, or exceeds, 'max_topological_reconstruction_time'.
+#
+# Passive margins must be polylines along passive margins only. Do not use COB *polygons*: their outlines also
+# run along active margins, which would be treated as passive margins.
+#
+# You can check any passive margin file with 'calc_passive_margin_lengths.py', which prints the total length of
+# passive margin through time. A total that falls steadily back in time means margins are missing.
 #
 proximity_features_files = [
 	'input_data/Global_EarthByte_GeeK07_COBLineSegments_2016_v4.gpmlz', # this is included in this repository
 ]
+#proximity_features_files = [
+#    '<continent contouring output>/passive_margin_features.gpmlz',  # contoured passive margins (needed for times older than 200 Ma)
+#]
 
 # Optional continent obstacles that the shortest distance path must go around (ie, water flowing around continents, rather than through).
 # If not specifed then distances are minimum straight-line (great circle arc) distances from ocean points to proximity geometries.
@@ -100,6 +119,9 @@ proximity_features_files = [
 continent_obstacle_files = [
     '/Applications/GPlates_2.3.0/GeoData/FeatureCollections/Coastlines/Global_EarthByte_GPlates_PresentDay_Coastlines.gpmlz',
 ]
+#continent_obstacle_files = [
+#    '<continent contouring output>/continent_contour_features.gpmlz',  # contoured continents (use together with contoured passive margins)
+#]
 #
 # If continent obstacles are specified then any plate boundary sections with these specified feature types are also added as obstacles
 # (that water, and hence sediment, cannot pass through).
@@ -145,6 +167,22 @@ output_dir = '{}/distances_{:.1f}d'.format(output_base_dir, grid_spacing)
 # ------------------------------------------
 # END USER INPUT
 # ------------------------------------------
+
+
+# The fixed COB line segments (included in this repository) hold the passive margins of the present-day ocean basins.
+# Warn if they are used for times when most of the passive margins that existed are missing from them.
+max_time_using_fixed_passive_margins = 200
+oldest_time = max_time
+if max_topological_reconstruction_time is not None:
+    oldest_time = max(oldest_time, max_topological_reconstruction_time)
+if (oldest_time > max_time_using_fixed_passive_margins and
+    any('COBLineSegments' in os.path.basename(proximity_features_file) for proximity_features_file in proximity_features_files)):
+    print('WARNING: Ocean points are reconstructed back to {} Ma using fixed COB line segments as passive margins.\n'
+          '         These hold the passive margins of the present-day ocean basins and are incomplete before about {} Ma.\n'
+          '         Use passive margins generated from contoured continents instead\n'
+          '         (see "Which passive margins to use" in the README).'.format(
+              oldest_time, max_time_using_fixed_passive_margins),
+          file=sys.stderr)
 
 
 # -----
