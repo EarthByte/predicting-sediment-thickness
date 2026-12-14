@@ -843,7 +843,11 @@ def proximity(
     shortest distance path must go around (ie, water must flow around continents). Obstacles can be both polygons and polylines.
     If continent obstacle filenames are specified then any plate boundary sections with the specified feature types are also added as obstacles.
     
-    A threshold distance can be specified to reject proximities exceeding it.
+    A threshold distance can be specified to stop looking for proximity features beyond it. An ocean point with no
+    proximity feature within the threshold is *not* rejected: like an ocean point that cannot reach any proximity feature
+    around the continent obstacles, it is given the longest great circle distance between two points on the globe
+    (pi radians, about 20,015 kms). So it still contributes to the mean (and standard deviation), pulling its mean distance
+    up (towards less sediment), rather than being left out (which would average only its nearer distances).
 
     The age grids and their paleo times are specified with 'age_grid_filenames_and_paleo_times' which should be a sequence of 2-tuples (filename, time).
     You can specify more than one age grid, and hence generate more than one returned ProximityData object, because processing multiple age grids together
@@ -1682,7 +1686,7 @@ if __name__ == '__main__':
     
     If an ocean basin point falls outside an age grid then it is ignored.
     
-    A threshold distance can be specified to reject proximities exceeding it. See the '-q' option.
+    A threshold distance can be specified to stop looking for proximity features beyond it. See the '-q' option.
 
     Note that you can specify more than one age grid and hence generate more than one mean-distance grid, for example.
     This is because processing multiple age grids together reduces the running time compared to processing them individually.
@@ -1756,9 +1760,12 @@ if __name__ == '__main__':
         parser.add_argument('-t', '--time_increment', type=int, default=1,
                 help='The time increment in My. Value must be an integer. Defaults to 1 My.')
         parser.add_argument('-q', '--max_distance_threshold', type=float,
-                help='Distances above this optional maximum distance threshold (in Kms) are *ignored*. '
-                     'If specified then distances (between ocean basin points and proximity features) exceeding this threshold will be *ignored* '
-                     '(ocean basin point will not get output or will not contribute to mean / standard deviation), otherwise all distances are included.')
+                help='Optional maximum distance (in Kms) to look for proximity features. '
+                     'If specified then a distance (between an ocean basin point and proximity features) exceeding this threshold is *not* ignored: '
+                     'it is recorded as the longest great circle distance between two points on the globe (about 20,015 Kms), '
+                     'the same as for an ocean basin point that cannot reach any proximity feature around continent obstacles. '
+                     'So it still contributes to the mean / standard deviation, pulling the mean distance up (towards less sediment). '
+                     'If not specified then there is no threshold.')
         parser.add_argument('--clamp_mean_distance', type=float,
                 help='*Mean* distances (in Kms) above this optional maximum mean distance are *clamped* to it. '
                      'If specified then *mean* distances (between ocean basin points and proximity features) exceeding this value will be *clamped* to it, '
